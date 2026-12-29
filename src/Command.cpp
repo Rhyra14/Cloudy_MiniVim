@@ -5,12 +5,23 @@ namespace sjtu {
 EditorAction NormalModeParser::Feed(KeyEvent key) {
     //根据传入的key生成Action,在Basic部分中你应该直接调用GenerateMotion
     if (key.code_ == KeyCode::Escape) {
+        count_.reset();
         return {};
     }
 
 
     if (key.code_ == KeyCode::Character) {
         auto value = key.value_;
+        const bool is_count_digit = (value >= '1' && value <= '9' || (count_.has_value() && value == '0'));
+        if(is_count_digit) {
+            const int digit = value - '0';
+            const long long current = count_.value_or(0);
+            constexpr long long kCountMax = 1000000;
+            if(current > (kCountMax - digit) / 10) count_ = kCountMax;
+            else count_ = current * 10 + digit;
+            return {};
+        }
+
         switch (value) {
         //你需要填写这里
         case 'h': return GenerateMotion(Motion::Left);
@@ -23,6 +34,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         default:
             break;
         }
+        count_.reset();
         return {};
     }
 
@@ -36,6 +48,7 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     case KeyCode::ArrowDown:
         return GenerateMotion(Motion::Down);
     default:
+        count_.reset();
         return {};
     }
     //虽然不要求这些按键,但是我们给你的Terminal.hpp可以处理这些你键盘上的特殊按键并把他们放在了keycode里
@@ -44,13 +57,24 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     return {};
 }
 
+EditorAction NormalModeParser::ConsumeCount(EditorAction action) {
+    action.count_ = count_;
+    count_.reset();
+    return action;
+}
 
 EditorAction NormalModeParser::GenerateMotion(Motion motion) {
-    return {ActionKind::Move, motion};
+    EditorAction action;
+    action.kind_ = ActionKind::Move;
+    action.motion_ = motion;
+    return ConsumeCount(action);
 }
 
 EditorAction NormalModeParser::GenerateCommand(ActionKind kind) {
-    return {kind, std::nullopt};
+    EditorAction action;
+    action.kind_ = kind;
+    action.motion_ = std::nullopt;
+    return ConsumeCount(action);
 }
 
 } // namespace sjtu

@@ -17,7 +17,7 @@ class Window {
 public:
     void Resize(ScreenSize terminal_size);
     //终端大小改变时 重新计算视口
-    void ApplyMotion(const Buffer& buffer, Motion motion);
+    void ApplyMotion(const Buffer& buffer, Motion motion, std::size_t count = 1);
     //获取hjkl这样的“移动“数据
     void EnsureCursorVisible(const Buffer& buffer);
     //确保光标可见 应该是让屏幕跟着操作移动

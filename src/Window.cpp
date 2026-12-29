@@ -19,15 +19,15 @@ void Window::Resize(ScreenSize terminal_size) {
 }// 搞定viewport的初始化 根据当前的屏幕物理大小去确定可视区域
 //下面主要就是cursor_ 和 viewport_ 之间的关系
 
-void Window::ApplyMotion(const Buffer& buffer, Motion motion) {
+void Window::ApplyMotion(const Buffer& buffer, Motion motion, std::size_t count) {
     //1. 根据方向调用对应的移动函数,Basic中每次移动一步,在Advanced中你可以改变count/添加别的case
     //2. 将行列限制在Normal模式的合法范围内(Buffer应始终至少有一行)
     //3. 调整视口,让移动后的光标可见(EnsureCursorVisible)
     switch(motion) {    
-        case Motion::Left: MoveLeft(buffer, 1); break;
-        case Motion::Right: MoveRight(buffer, 1); break;
-        case Motion::Up: MoveUp(buffer, 1); break;
-        case Motion::Down: MoveDown(buffer, 1); break;
+        case Motion::Left: MoveLeft(buffer, count); break;
+        case Motion::Right: MoveRight(buffer, count); break;
+        case Motion::Up: MoveUp(buffer, count); break;
+        case Motion::Down: MoveDown(buffer, count); break;
     }
     EnsureCursorVisible(buffer);
 }
