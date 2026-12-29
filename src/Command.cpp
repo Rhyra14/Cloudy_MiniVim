@@ -17,6 +17,8 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         if(pending_g_) {
             pending_g_ = false;
             if(value == 'g') return GenerateMotion(Motion::GotoFirst);
+            if(value == 'e') return GenerateMotion(Motion::WordEndBackward);
+            if(value == 'E') return GenerateMotion(Motion::BigWordEndBackward);
             count_.reset();
             return {};
         }
@@ -45,6 +47,12 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         case '$' : return GenerateMotion(Motion::LineEnd);
         case 'g' : pending_g_ = true; return {};
         case 'G' : return GenerateMotion(Motion::GotoLast);
+        case 'w' : return GenerateMotion(Motion::WordForward);
+        case 'b' : return GenerateMotion(Motion::WordBackward);
+        case 'e' : return GenerateMotion(Motion::WordEnd);
+        case 'W' : return GenerateMotion(Motion::BigWordForward);
+        case 'B' : return GenerateMotion(Motion::BigWordBackward);
+        case 'E' : return GenerateMotion(Motion::BigWordEnd);
         default:
             break;
         }

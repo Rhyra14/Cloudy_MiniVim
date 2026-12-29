@@ -49,6 +49,14 @@ enum class Motion {
     LineEnd, // $
     GotoFirst, // gg
     GotoLast, // G
+    WordForward, // w
+    WordBackward, // b
+    WordEnd, // e
+    WordEndBackward, // ge
+    BigWordForward, // W
+    BigWordBackward, // B
+    BigWordEnd, // E
+    BigWordEndBackward, // gE
 }; // 同样是限域枚举
 
 } // namespace sjtu

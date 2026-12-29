@@ -41,6 +41,7 @@ private:
     void MoveToLineBegin();
     void MoveToFirstNonBlank(const Buffer& buffer);
     void MoveToLineEnd(const Buffer& buffer, std::size_t count);
+    void MoveWord(const Buffer& buffer, std::size_t count, bool forward, bool end, bool big);
 
     Position cursor_{}; //Buffer中的光标位置
     Viewport viewport_{}; //正文可见区域及其滚动偏移

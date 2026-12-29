@@ -5,9 +5,100 @@
 #include <algorithm>
 #include <cctype>
 #include <optional>
+#include <vector>
 //cctype提供isprint判断函数->是否是可打印字符
 
 namespace sjtu {
+
+namespace {
+
+bool IsWordSpace(char value) {
+    return value == ' ' || value == '\t';
+}
+
+int WordClass(char value) {
+    if(IsWordSpace(value)) return 0;
+    if(std::isalnum(static_cast<unsigned char>(value)) || value == '_') return 1;
+    return 2;
+}
+
+bool PositionLess(const Position& a, const Position& b) {
+    if(a.row_ != b.row_) return a.row_ < b.row_;
+    return a.column_ < b.column_;
+}
+
+std::vector<Position> CollectWordStarts(const Buffer& buffer, bool big) {
+    std::vector<Position> result;
+    for(std::size_t row = 0; row < buffer.GetLineCount(); row ++) {
+        const std::string& line = buffer.GetLineAt(row);
+        if(line.empty()) {
+            result.push_back({row, 0}); // 空行整体算一个 word
+            continue;
+        }
+        for(std::size_t column = 0; column < line.size(); column ++) {
+            const char value = line[column];
+            if(IsWordSpace(value)) continue;
+            const bool start = column == 0 || IsWordSpace(line[column - 1]) ||
+                               (!big && WordClass(value) != WordClass(line[column - 1]));
+            if(start) result.push_back({row, column});
+        }
+    }
+    return result;
+}
+
+std::vector<Position> CollectWordEnds(const Buffer& buffer, bool big, bool include_empty) {
+    std::vector<Position> result;
+    for(std::size_t row = 0; row < buffer.GetLineCount(); row ++) {
+        const std::string& line = buffer.GetLineAt(row);
+        if(line.empty()) {
+            if(include_empty) result.push_back({row, 0});
+            continue;
+        }
+        for(std::size_t column = 0; column < line.size(); column ++) {
+            const char value = line[column];
+            if(IsWordSpace(value)) continue;
+            const bool end = column + 1 == line.size() || IsWordSpace(line[column + 1]) ||
+                             (!big && WordClass(value) != WordClass(line[column + 1]));
+            if(end) result.push_back({row, column});
+        }
+    }
+    return result;
+}
+
+Position FindWordTarget(const Buffer& buffer, Position start, std::size_t count,
+                        bool forward, bool end, bool big) {
+    if(count == 0) count = 1;
+    // e 跳过空行；w/b/ge 把空行当成一个 word
+    const bool include_empty = !(forward && end);
+    const std::vector<Position> candidates =
+        end ? CollectWordEnds(buffer, big, include_empty) : CollectWordStarts(buffer, big);
+
+    auto fallback = [&]() -> Position {
+        // 向后找不到：最后一行最后一个字符；向前找不到：第一行第 0 列
+        if(!forward) return {0, 0};
+        const std::size_t last_row = buffer.GetLineCount() - 1;
+        const std::string& line = buffer.GetLineAt(last_row);
+        return {last_row, line.empty() ? 0 : line.size() - 1};
+    };
+
+    if(candidates.empty()) return fallback();
+
+    if(forward) {
+        auto it = std::upper_bound(candidates.begin(), candidates.end(), start, PositionLess);
+        if(it == candidates.end()) return fallback();
+        const std::size_t index = static_cast<std::size_t>(it - candidates.begin());
+        if(count - 1 > candidates.size() - 1 - index) return fallback();
+        return candidates[index + count - 1];
+    }
+
+    auto it = std::lower_bound(candidates.begin(), candidates.end(), start, PositionLess);
+    if(it == candidates.begin()) return fallback();
+    const std::size_t index = static_cast<std::size_t>(it - candidates.begin()) - 1;
+    if(count - 1 > index) return fallback();
+    return candidates[index - (count - 1)];
+}
+
+} // namespace
 
 
 void Window::Resize(ScreenSize terminal_size) {
@@ -34,6 +125,15 @@ void Window::ApplyMotion(const Buffer& buffer, Motion motion, std::size_t count)
         case Motion::LineBegin : MoveToLineBegin(); break;
         case Motion::FirstNonBlank : MoveToFirstNonBlank(buffer); break;
         case Motion::LineEnd : MoveToLineEnd(buffer, count); break;
+
+        case Motion::WordForward : MoveWord(buffer, count, true, false, false); break;
+        case Motion::WordBackward : MoveWord(buffer, count, false, false, false); break;
+        case Motion::WordEnd : MoveWord(buffer, count, true, true, false); break;
+        case Motion::WordEndBackward : MoveWord(buffer, count, false, true, false); break;
+        case Motion::BigWordForward : MoveWord(buffer, count, true, false, true); break;
+        case Motion::BigWordBackward : MoveWord(buffer, count, false, false, true); break;
+        case Motion::BigWordEnd : MoveWord(buffer, count, true, true, true); break;
+        case Motion::BigWordEndBackward : MoveWord(buffer, count, false, true, true); break;
     }
     EnsureCursorVisible(buffer);
 }
@@ -180,6 +280,12 @@ void Window::MoveToLineEnd(const Buffer& buffer, std::size_t count) {
     const std::string& line =  buffer.GetLineAt(cursor_.row_);
     cursor_.column_ = line.empty() ? 0 : line.size() - 1;
     desired_column_ = std::numeric_limits<std::size_t>::max();
+}
+
+void Window::MoveWord(const Buffer& buffer, std::size_t count, bool forward, bool end, bool big) {
+    const Position target = FindWordTarget(buffer, cursor_, count, forward, end, big);
+    cursor_ = target;
+    desired_column_ = BufferColumnToRenderColumn(buffer.GetLineAt(cursor_.row_), cursor_.column_);
 }
 
 } // namespace sjtu
