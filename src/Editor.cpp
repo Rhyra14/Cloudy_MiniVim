@@ -91,7 +91,11 @@ void Editor::Execute(const EditorAction& action) {
         return;
     case ActionKind::Move:
         //交给Window吧
-        if(action.motion_.has_value()) window_.ApplyMotion(buffer_, action.motion_.value(), static_cast<std::size_t>(action.count_.value_or(1)));
+        if(action.motion_.value() == Motion::GotoFirst || action.motion_.value() == Motion::GotoLast) {
+            window_.GotoLine(buffer_, action.motion_.value() == Motion::GotoFirst, action.count_);
+        } else {
+            window_.ApplyMotion(buffer_, action.motion_.value(), static_cast<std::size_t>(action.count_.value_or(1)));
+        }
         return;
     case ActionKind::InsertBefore:
         //进入InsertMode,Editor自己就有对应方法

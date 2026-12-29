@@ -6,6 +6,8 @@ Window保存光标位置和正文的可见区域,根据Buffer的行数和行长�
 #ifndef MINIVIM_WINDOW_HPP
 #define MINIVIM_WINDOW_HPP
 
+#include <optional>
+
 #include "Buffer.hpp"
 #include "Types.hpp"
 
@@ -27,6 +29,7 @@ public:
     const Position& GetCursor() const ;
     //获取光标位置
     const Viewport& GetViewport() const ;
+    void GotoLine(const Buffer& buffer, bool first, std::optional<long long> count);
 
 private:
     //四个方向实现单步移动操作
@@ -34,6 +37,10 @@ private:
     void MoveRight(const Buffer& buffer, size_t count);
     void MoveUp(const Buffer& buffer, size_t count);
     void MoveDown(const Buffer& buffer, size_t count);
+
+    void MoveToLineBegin();
+    void MoveToFirstNonBlank(const Buffer& buffer);
+    void MoveToLineEnd(const Buffer& buffer, std::size_t count);
 
     Position cursor_{}; //Buffer中的光标位置
     Viewport viewport_{}; //正文可见区域及其滚动偏移

@@ -53,6 +53,7 @@ private:
 
     EditorAction ConsumeCount(EditorAction action);
     std::optional<long long> count_{std::nullopt};
+    bool pending_g_{false};
 };
 
 } // namespace sjtu

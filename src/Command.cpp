@@ -6,12 +6,21 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
     //根据传入的key生成Action,在Basic部分中你应该直接调用GenerateMotion
     if (key.code_ == KeyCode::Escape) {
         count_.reset();
+        pending_g_ = false;
         return {};
     }
 
 
     if (key.code_ == KeyCode::Character) {
         auto value = key.value_;
+
+        if(pending_g_) {
+            pending_g_ = false;
+            if(value == 'g') return GenerateMotion(Motion::GotoFirst);
+            count_.reset();
+            return {};
+        }
+
         const bool is_count_digit = (value >= '1' && value <= '9' || (count_.has_value() && value == '0'));
         if(is_count_digit) {
             const int digit = value - '0';
@@ -31,9 +40,20 @@ EditorAction NormalModeParser::Feed(KeyEvent key) {
         case 'i': return GenerateCommand(ActionKind::InsertBefore);
         case 'a': return GenerateCommand(ActionKind::InsertAfter);
         case ':': return GenerateCommand(ActionKind::EnterCommandLine);
+        case '0' : return GenerateMotion(Motion::LineBegin);
+        case '^' : return GenerateMotion(Motion::FirstNonBlank);
+        case '$' : return GenerateMotion(Motion::LineEnd);
+        case 'g' : pending_g_ = true; return {};
+        case 'G' : return GenerateMotion(Motion::GotoLast);
         default:
             break;
         }
+        count_.reset();
+        return {};
+    }
+
+    if(pending_g_) {
+        pending_g_ = false;
         count_.reset();
         return {};
     }

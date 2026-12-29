@@ -44,6 +44,11 @@ enum class Motion {
     Down,
     Up,
     Right,
+    LineBegin, // 0
+    FirstNonBlank, // ^
+    LineEnd, // $
+    GotoFirst, // gg
+    GotoLast, // G
 }; // 同样是限域枚举
 
 } // namespace sjtu

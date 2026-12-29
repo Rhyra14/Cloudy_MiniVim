@@ -1,8 +1,10 @@
 #include "Window.hpp"
 #include "TextLayout.hpp"
 
+#include <limits>
 #include <algorithm>
 #include <cctype>
+#include <optional>
 //cctype提供isprint判断函数->是否是可打印字符
 
 namespace sjtu {
@@ -28,6 +30,10 @@ void Window::ApplyMotion(const Buffer& buffer, Motion motion, std::size_t count)
         case Motion::Right: MoveRight(buffer, count); break;
         case Motion::Up: MoveUp(buffer, count); break;
         case Motion::Down: MoveDown(buffer, count); break;
+
+        case Motion::LineBegin : MoveToLineBegin(); break;
+        case Motion::FirstNonBlank : MoveToFirstNonBlank(buffer); break;
+        case Motion::LineEnd : MoveToLineEnd(buffer, count); break;
     }
     EnsureCursorVisible(buffer);
 }
@@ -79,24 +85,44 @@ void Window::SetCursor(const Buffer& buffer, Position position, bool allow_line_
     EnsureCursorVisible(buffer);
 }
 
+void Window::GotoLine(const Buffer& buffer, bool first, std::optional<long long> count) {
+    const std::size_t line_count = buffer.GetLineCount();
+    std::size_t target_row = 0;
+    if(count.has_value()) {
+        const long long line = std::max<long long>(1, std::min<long long>(*count, static_cast<long long>(line_count)));
+        target_row = static_cast<std::size_t>(line - 1);
+    } else target_row = first ? 0 : line_count - 1;
+    const std::string& line = buffer.GetLineAt(target_row);
+    std::size_t column = 0;
+    while(column < line.size() && line[column] == ' ') column ++;
+    if(!line.empty() && column == line.size()) column = line.size() - 1;
+    cursor_.row_ = target_row;
+    cursor_.column_ = column;
+    desired_column_ = BufferColumnToRenderColumn(line, cursor_.column_);
+    EnsureCursorVisible(buffer);
+}
+
 //下列是实现四个基本操作
 void Window::MoveLeft(const Buffer& buffer, std::size_t count) {
     //向左移动count个字符,最多到行首,并更新目标显示列
+    const Position before = cursor_;
     if(count > cursor_.column_) cursor_.column_ = 0;
     else cursor_.column_ -= count;
-    const std::string& line = buffer.GetLineAt(cursor_.row_);
-    desired_column_ = BufferColumnToRenderColumn(line, cursor_.column_);
+    if(cursor_.column_ != before.column_) {
+        const std::string& line = buffer.GetLineAt(cursor_.row_);
+        desired_column_ = BufferColumnToRenderColumn(line, cursor_.column_);
+    }
 }
 
 void Window::MoveRight(const Buffer& buffer, std::size_t count) {
     //向右移动count个字符,最多到最后一个字符,并更新目标显示列
+    const Position before = cursor_;
     const std::string& line = buffer.GetLineAt(cursor_.row_);
-    std::size_t max_col;
-    if(line.empty()) max_col = 0;
-    else max_col = line.size() - 1;
+    std::size_t max_col = line.empty() ? 0 : line.size() - 1;
     if(cursor_.column_ + count > max_col) cursor_.column_ = max_col;
     else cursor_.column_ += count;
-    desired_column_ = BufferColumnToRenderColumn(line, cursor_.column_);
+    if(cursor_.column_ != before.column_)
+        desired_column_ = BufferColumnToRenderColumn(line, cursor_.column_);
 }
 
 
@@ -125,6 +151,35 @@ void Window::MoveDown(const Buffer& buffer, std::size_t count) {
     if(line.empty()) max_col = 0;
     else max_col = line.size() - 1;
     cursor_.column_ = std::min(target_col, max_col);
+}
+
+void Window::MoveToLineBegin() {
+    cursor_.column_ = 0;
+    desired_column_ = 0;
+}
+
+void Window::MoveToFirstNonBlank(const Buffer& buffer) {
+    const std::string& line = buffer.GetLineAt(cursor_.row_);
+    std::size_t column = 0;
+    while(column < line.size() && line[column] == ' ') column ++;
+    if(!line.empty() && column == line.size()) column = line.size() - 1;
+    cursor_.column_ = column;
+    desired_column_ = BufferColumnToRenderColumn(line, cursor_.column_);
+}
+
+void Window::MoveToLineEnd(const Buffer& buffer, std::size_t count) {
+    if(count == 0) count = 1;
+    const std::size_t last_row = buffer.GetLineCount() - 1;
+    // 已在最后一行且count>1 : 移动失败, 但cursor仍设为行尾哨兵
+    if(cursor_.row_ == last_row && count > 1) {
+        desired_column_ = std::numeric_limits<std::size_t>::max();
+        return ;
+    }
+    const std::size_t remaining = last_row - cursor_.row_;
+    cursor_.row_ += std::min(remaining, count - 1);
+    const std::string& line =  buffer.GetLineAt(cursor_.row_);
+    cursor_.column_ = line.empty() ? 0 : line.size() - 1;
+    desired_column_ = std::numeric_limits<std::size_t>::max();
 }
 
 } // namespace sjtu
